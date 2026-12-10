@@ -392,7 +392,7 @@ export class Stage {
   render(pose, beat, dt) {
     this.time += dt;
     const p = beat >= 0 ? pulse(beat) : 0;
-    fk(pose.dirs, pose.rootX, this.joints, true);
+    if (pose.joints) this.joints.set(pose.joints); else fk(pose.dirs, pose.rootX, this.joints, true);
     this.char.update(this.joints);
     this.shadow.position.x = this.joints[0];
     this.updateTiles(beat);

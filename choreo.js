@@ -2,6 +2,10 @@
 // Pose = bone directions (unit vectors) + a lateral root offset. Character proportions are fixed,
 // so noisy body measurements never distort the dancer.
 import { clamp, smooth, pulse } from './util.js';
+import { NJ, BONES, NB, MIRROR_BONE, fk, setNorm } from './skeleton.js';
+export { NJ, BONES, NB, fk } from './skeleton.js';
+import { recognize } from './moves.js';
+import { bake, ALL_RULES } from './polish.js';
 
 export const FPS = 30;
 export const TOTAL_BEATS = 44;
@@ -11,22 +15,10 @@ export function sectionAt(beat) {
   return beat < 0 ? 'intro' : 'end';
 }
 
-// Joints: 0 pelvis 1 neck 2 head 3 nose 4 lSh 5 lEl 6 lWr 7 rSh 8 rEl 9 rWr 10 lHip 11 lKn 12 lAn 13 lToe 14 rHip 15 rKn 16 rAn 17 rToe
-export const NJ = 18;
-export const BONES = [
-  [0, 1, 1.0, 'spine'], [1, 2, 0.42, 'head'], [2, 3, 0.24, 'face'],
-  [1, 4, 0.36, 'shoulder'], [4, 5, 0.62, 'arm'], [5, 6, 0.58, 'arm'],
-  [1, 7, 0.36, 'shoulder'], [7, 8, 0.62, 'arm'], [8, 9, 0.58, 'arm'],
-  [0, 10, 0.2, 'hip'], [10, 11, 0.9, 'leg'], [11, 12, 0.88, 'leg'], [12, 13, 0.3, 'foot'],
-  [0, 14, 0.2, 'hip'], [14, 15, 0.9, 'leg'], [15, 16, 0.88, 'leg'], [16, 17, 0.3, 'foot'],
-];
-export const NB = BONES.length;
-const MIRROR_BONE = [0, 1, 2, 6, 7, 8, 3, 4, 5, 13, 14, 15, 16, 9, 10, 11, 12];
 // MediaPipe landmark ids feeding each joint (averaged)
 const JOINT_LM = [[23, 24], [11, 12], [7, 8], [0], [11], [13], [15], [12], [14], [16], [23], [25], [27], [31], [24], [26], [28], [32]];
 // How much each bone's deviation from the dancer's average pose is exaggerated
 const GAIN = { spine: 1.3, head: 1.25, face: 1, shoulder: 1.1, arm: 1.45, hip: 1, leg: 1.15, foot: 1 };
-const FOOT_JOINTS = [12, 13, 16, 17];
 const SPEED_JOINTS = [2, 5, 6, 8, 9, 11, 12, 15, 16];
 const UPPER_SPEED_JOINTS = [2, 5, 6, 8, 9];
 export const LOW_ENERGY = 2.0; // average joint speed (units/s) below which a move counts as "barely moving"
@@ -51,29 +43,6 @@ function gaussSmooth(arr, stride, n, sigma) {
   return out;
 }
 
-function setNorm(a, o, x, y, z) {
-  const l = Math.hypot(x, y, z) || 1;
-  a[o] = x / l; a[o + 1] = y / l; a[o + 2] = z / l;
-}
-
-// Forward kinematics with fixed cartoon proportions. Feet are pinned to the floor (y=0).
-export function fk(dirs, rootX, out = new Float32Array(NJ * 3), ground = true) {
-  out[0] = rootX; out[1] = 0; out[2] = 0;
-  for (let b = 0; b < NB; b++) {
-    const [p, c, len] = BONES[b];
-    out[c * 3] = out[p * 3] + dirs[b * 3] * len;
-    out[c * 3 + 1] = out[p * 3 + 1] + dirs[b * 3 + 1] * len;
-    out[c * 3 + 2] = out[p * 3 + 2] + dirs[b * 3 + 2] * len;
-  }
-  if (ground) {
-    let m = Infinity;
-    for (const j of FOOT_JOINTS) m = Math.min(m, out[j * 3 + 1]);
-    const dy = 0.07 - m;
-    for (let j = 0; j < NJ; j++) out[j * 3 + 1] += dy;
-  }
-  return out;
-}
-
 // frames: [{t (s), lm:[[x,y,z,vis]x33], wl:[[x,y,z]x33]}]  ->  cleaned, exaggerated motion source
 export function framesToSource(frames) {
   const fr = (frames || []).filter((f) => f && f.wl && f.lm);
@@ -84,6 +53,7 @@ export function framesToSource(frames) {
   let pts = new Float32Array(n * NJ * 3);
   let rx = new Float32Array(n);
   const vis = new Float32Array(n);
+  let hy = new Float32Array(n); // hip height in the image (for spotting jumps)
   let k = 0;
   for (let i = 0; i < n; i++) {
     const t = t0 + i / FPS;
@@ -107,9 +77,12 @@ export function framesToSource(frames) {
     const legA = Math.min(a.lm[25][3], a.lm[26][3], a.lm[27][3], a.lm[28][3]);
     const legB = Math.min(b.lm[25][3], b.lm[26][3], b.lm[27][3], b.lm[28][3]);
     vis[i] = legA + (legB - legA) * u;
+    const ya = (a.lm[23][1] + a.lm[24][1]) / 2, yb = (b.lm[23][1] + b.lm[24][1]) / 2;
+    hy[i] = ya + (yb - ya) * u;
   }
   pts = gaussSmooth(pts, NJ * 3, n, 1.6);
   rx = gaussSmooth(rx, 1, n, 4);
+  hy = gaussSmooth(hy, 1, n, 1.5);
   let mx = 0;
   for (let i = 0; i < n; i++) mx += rx[i];
   mx /= n;
@@ -160,7 +133,7 @@ export function framesToSource(frames) {
   }
   speed[0] = speed[1] || 0;
   speed = gaussSmooth(speed, 1, n, 2);
-  return { n, dirs, rx, speed, legsBad, duration: T };
+  return { n, dirs, rx, hy, speed, legsBad, duration: T };
 }
 
 function sigOf(src, fs) {
@@ -216,9 +189,17 @@ function pickCells(cells, need) {
   const maxE = Math.max(...cells.map((c) => c.energy));
   const cand = cells.filter((c) => c.energy >= maxE * 0.3).sort((a, b) => b.energy - a.energy);
   const picked = [];
+  // every recognised kind of move gets in at least once, so the person recognises their own dance
+  const seen = new Set();
+  for (const c of cells.slice().sort((a, b) => b.energy - a.energy)) {
+    const k = c.move?.label;
+    if (!k || c.move.type === 'free' || seen.has(k) || picked.length >= need) continue;
+    seen.add(k);
+    picked.push(c);
+  }
   for (const c of cand) {
     if (picked.length >= need) break;
-    if (picked.every((p) => sigDist(p.sig, c.sig) > 0.55)) picked.push(c);
+    if (!picked.includes(c) && picked.every((p) => sigDist(p.sig, c.sig) > 0.55)) picked.push(c);
   }
   for (const c of cand) {
     if (picked.length >= need) break;
@@ -298,10 +279,11 @@ function hashSeed(src) {
   return h >>> 0;
 }
 
-export function buildDance(frames, bpm, spiceFrames) {
+export function buildDance(frames, bpm, spiceFrames, opts = {}) {
   const beatDur = 60 / bpm;
   const src = framesToSource(frames);
   const cells = src ? makeCells(src, beatDur) : [];
+  const moves = recognize(src, cells);
   const good = cells.filter((c) => c.energy >= LOW_ENERGY);
   let picked = pickCells(good, 8);
   let spiced = false;
@@ -370,17 +352,19 @@ export function buildDance(frames, bpm, spiceFrames) {
       setNorm(out.dirs, 8 * 3, out.dirs[24] - wave, out.dirs[25], out.dirs[26]);
     }
     if (seg.cell.src.legsBad) proceduralLegs(out, beat);
-    if (beat < 40) {
-      // nod on every beat so even small moves feel on-rhythm
-      const p = pulse(beat);
-      setNorm(out.dirs, 3, out.dirs[3], out.dirs[4], out.dirs[5] + 0.22 * p);
-      setNorm(out.dirs, 6, out.dirs[6], out.dirs[7] - 0.35 * p, out.dirs[8]);
-    }
     return out;
   }
 
+  const strength = opts.strength ?? 1;
+  const baked = bake({ rawAt: pose, beatDur, totalBeats: TOTAL_BEATS, style: opts.style, strength, rules: opts.rules || ALL_RULES, legsBad: !!src?.legsBad });
+  const segMoves = segs.map((g) => g.cell.move?.label || '');
+
   return {
-    pose,
+    pose: baked.pose,
+    baked,
+    moves,
+    segMoves,
+    strength,
     bpm,
     beatDur,
     seed: src ? hashSeed(src) : 12345,

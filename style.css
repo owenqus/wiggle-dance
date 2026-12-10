@@ -47,3 +47,5 @@ button.small { width: auto; padding: 10px 16px; font-size: 15px; margin: 0; }
 .resctl button.big { margin-top: 10px; padding: 14px; }
 .row { display: flex; gap: 8px; margin-top: 10px; }
 #beforeVideo { position: fixed; left: -10px; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+.linkish { display: block; margin-top: 14px; font-size: 13px; color: #8f7fc0; text-decoration: underline; text-align: center; cursor: pointer; }
+#btnExport { margin-top: 14px; font-size: 13px; padding: 10px; color: #b9a9e6; border-color: #3e2d6e; }

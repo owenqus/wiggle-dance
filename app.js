@@ -2,11 +2,15 @@ import { Music, STYLES } from './music.js';
 import { buildDance } from './choreo.js';
 import { Stage, COSTUMES } from './stage.js';
 import { Composer } from './compose.js';
-import { makeFakeRecording } from './fake.js';
+import { makeFakeRecording, makeScriptedRecording } from './fake.js';
+import { STRENGTHS, ALL_RULES } from './polish.js';
 import { sleep } from './util.js';
 
 const $ = (s) => document.querySelector(s);
-const state = { style: 'pop', costume: 'street', layout: 'pip', frames: null, beforeUrl: null, dance: null, result: null };
+const state = { style: 'pop', costume: 'street', layout: 'pip', strength: 'mid', frames: null, beforeUrl: null, dance: null, result: null };
+// for comparisons: ?rules=1,2  (default: all rules)
+const urlRules = new URLSearchParams(location.search).get('rules');
+const RULES = urlRules ? urlRules.split(',').map(Number).filter((r) => ALL_RULES.includes(r)) : ALL_RULES;
 const LAYOUTS = { pip: '对比小窗', reveal: '先乱扭再揭晓' };
 const music = new Music();
 let stage = null, composer = null, cam = null;
@@ -33,6 +37,7 @@ function renderChips() {
   chips($('[data-key=style]'), Object.entries(STYLES).map(([k, v]) => [k, `${v.name}`]), 'style');
   chips($('[data-key=costume]'), Object.entries(COSTUMES).map(([k, v]) => [k, v.name]), 'costume');
   chips($('[data-key=layout]'), Object.entries(LAYOUTS), 'layout');
+  chips($('[data-key=strength]'), Object.entries(STRENGTHS).map(([k, v]) => [k, v[0]]), 'strength', () => { rebuild(); playResult(); });
   chips($('[data-key=costume2]'), Object.entries(COSTUMES).map(([k, v]) => [k, '换装：' + v.name]), 'costume', () => playResult());
 }
 renderChips();
@@ -111,33 +116,42 @@ $('#btnDemo').onclick = () => {
   music.unlock();
   if (state.beforeUrl) URL.revokeObjectURL(state.beforeUrl);
   state.beforeUrl = null;
-  state.frames = makeFakeRecording(Math.floor(Math.random() * 1e6), 15);
+  state.frames = urlClip ? makeScriptedRecording(urlClip) : makeFakeRecording(Math.floor(Math.random() * 1e6), 15);
   processDance();
 };
+
+function rebuild() {
+  const S = STYLES[state.style];
+  const dance = buildDance(state.frames, S.bpm, makeFakeRecording(state.spiceSeed || 1, 15), {
+    style: state.style, strength: STRENGTHS[state.strength][1], rules: RULES,
+  });
+  state.dance = dance;
+  return dance;
+}
 
 async function processDance() {
   show('proc');
   const ul = $('#procSteps');
   ul.innerHTML = '';
   const S = STYLES[state.style];
+  state.spiceSeed = Math.floor(Math.random() * 1e6);
   let dance;
   try {
-    dance = buildDance(state.frames, S.bpm, makeFakeRecording(Math.floor(Math.random() * 1e6), 15));
+    dance = rebuild();
   } catch (e) {
     console.error(e);
     show('home');
     alert('没识别到足够的动作，再试一次吧');
     return;
   }
-  state.dance = dance;
   const steps = [
     `识别到 ${dance.frameCount} 帧动作`,
-    '去掉抖动，动作放大',
+    dance.moves.text ? `认出你的动作：${dance.moves.text}` : '认出你的动作',
     `按 ${S.bpm} BPM 对齐节拍`,
-    '挑出最好的 8 个动作',
-    '重复 + 镜像，排成完整舞段',
-    '用你的动作生成专属旋律',
-    '布置舞台和灯光',
+    '加上律动：膝盖放松，每拍下沉再弹起',
+    '全身连带：胯先动，手和头跟上',
+    '线条到位，重心跟着动作走',
+    '排成完整舞段，配上专属旋律',
   ];
   for (const s of steps) {
     const li = document.createElement('li');
@@ -205,6 +219,47 @@ $('#btnSave').onclick = async () => {
   a.click();
   a.remove();
 };
+
+// ---- export / import the skeleton data (no video) so recordings can be studied and replayed
+const r4 = (v) => Math.round(v * 1e4) / 1e4;
+$('#btnExport').onclick = async () => {
+  if (!state.frames) return;
+  const data = {
+    app: 'wiggle-dance', v: 1, created: new Date().toISOString(), style: state.style,
+    moves: state.dance?.moves?.text || '',
+    frames: state.frames.map((f) => ({ t: r4(f.t), lm: f.lm.map((p) => p.map(r4)), wl: f.wl.map((p) => p.map(r4)) })),
+  };
+  const name = `wiggle-pose-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+  const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: '动作数据' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+};
+$('#fileImport').onchange = async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.frames) || !data.frames.length) throw new Error('bad file');
+    music.unlock();
+    if (state.beforeUrl) URL.revokeObjectURL(state.beforeUrl);
+    state.beforeUrl = null;
+    state.frames = data.frames;
+    processDance();
+  } catch (err) {
+    console.error(err);
+    alert('这个文件不是动作数据');
+  }
+};
+// dev: ?clip=owner plays a hand-written test clip instead of the random demo
+const urlClip = new URLSearchParams(location.search).get('clip');
 
 $('#btnReplay').onclick = () => { music.unlock(); playResult(); };
 $('#btnAgain').onclick = () => { composer?.stop(); show('home'); $('#btnStart').click(); };

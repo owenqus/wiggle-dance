@@ -21,6 +21,7 @@
   <button id="btnStart" class="big">📷 打开摄像头开始</button>
   <button id="btnDemo" class="ghost">先看演示（不用摄像头）</button>
   <p class="note">视频不会上传，全部在你的手机上处理。</p>
+  <label class="linkish">导入动作数据<input id="fileImport" type="file" accept=".json,application/json" hidden></label>
 </section>
 
 <section id="cam" class="screen">
@@ -47,6 +48,7 @@
 <section id="result" class="screen">
   <div class="stagewrap"><canvas id="outCanvas" width="720" height="1280"></canvas></div>
   <div class="resctl">
+    <div class="chips small" data-key="strength"></div>
     <div class="chips small" data-key="costume2"></div>
     <button id="btnSave" class="big" disabled>正在生成视频…</button>
     <div class="row">
@@ -54,6 +56,7 @@
       <button id="btnAgain" class="ghost small">再录一段</button>
       <button id="btnHome" class="ghost small">首页</button>
     </div>
+    <button id="btnExport" class="ghost small">导出动作数据（只有骨架，不含视频）</button>
     <div id="resNote" class="note"></div>
   </div>
 </section>
