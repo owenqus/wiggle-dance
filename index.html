@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0618">
+<title>乱扭变大片</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="home" class="screen on">
+  <div class="hero">
+    <div class="logo">💃🕺</div>
+    <h1>乱扭变大片</h1>
+    <p class="sub">随便扭 15 秒，<br>AI 把它编成你的原创舞</p>
+  </div>
+  <div class="group"><div class="label">音乐风格</div><div class="chips" data-key="style"></div></div>
+  <div class="group"><div class="label">造型</div><div class="chips" data-key="costume"></div></div>
+  <div class="group"><div class="label">视频样式</div><div class="chips" data-key="layout"></div></div>
+  <button id="btnStart" class="big">📷 打开摄像头开始</button>
+  <button id="btnDemo" class="ghost">先看演示（不用摄像头）</button>
+  <p class="note">视频不会上传，全部在你的手机上处理。</p>
+</section>
+
+<section id="cam" class="screen">
+  <div class="camwrap">
+    <video id="camVideo" playsinline muted></video>
+    <canvas id="camOverlay"></canvas>
+    <div id="camStatus" class="status">正在加载动作识别…</div>
+    <div id="countdown" class="countdown"></div>
+    <div id="recBar" class="recbar"><i></i></div>
+  </div>
+  <div class="camctl">
+    <button id="btnRecord" class="big" disabled>开始录 15 秒</button>
+    <button id="btnCamBack" class="ghost small">返回</button>
+  </div>
+  <p class="tip">把手机立好，人退后 2–3 米让全身入镜。<br>录的时候会放节拍，随便扭，越乱越好！</p>
+</section>
+
+<section id="proc" class="screen">
+  <div class="spinner"></div>
+  <div id="procText">正在编舞…</div>
+  <ul id="procSteps"></ul>
+</section>
+
+<section id="result" class="screen">
+  <div class="stagewrap"><canvas id="outCanvas" width="720" height="1280"></canvas></div>
+  <div class="resctl">
+    <div class="chips small" data-key="costume2"></div>
+    <button id="btnSave" class="big" disabled>正在生成视频…</button>
+    <div class="row">
+      <button id="btnReplay" class="ghost small">再看一遍</button>
+      <button id="btnAgain" class="ghost small">再录一段</button>
+      <button id="btnHome" class="ghost small">首页</button>
+    </div>
+    <div id="resNote" class="note"></div>
+  </div>
+</section>
+
+<video id="beforeVideo" playsinline muted loop></video>
+<script type="module" src="app.js"></script>
+</body>
+</html>

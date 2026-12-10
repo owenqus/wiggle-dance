@@ -1,0 +1,49 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #0b0618; color: #fff; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+body { overflow: hidden; }
+.screen { display: none; position: fixed; inset: 0; flex-direction: column; align-items: center; padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom)); overflow-y: auto;
+  background: radial-gradient(120% 70% at 50% 0%, #3a1470 0%, #0b0618 60%); }
+.screen.on { display: flex; }
+.hero { text-align: center; margin: 4vh 0 2vh; }
+.logo { font-size: 46px; }
+h1 { font-size: 40px; margin: 6px 0 6px; letter-spacing: 2px; background: linear-gradient(90deg, #ffd166, #ff4d6d, #b517ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sub { margin: 0; font-size: 18px; line-height: 1.5; color: #e7dcff; }
+.group { width: 100%; max-width: 420px; margin: 10px 0; }
+.label { font-size: 14px; color: #b9a8e0; margin-bottom: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid #5a3e93; background: rgba(255,255,255,0.05); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 16px; }
+.chip.on { background: #ff4d6d; border-color: #ff4d6d; font-weight: 700; }
+.chips.small .chip { padding: 7px 13px; font-size: 14px; }
+button.big { width: 100%; max-width: 420px; margin-top: 16px; padding: 17px; font-size: 19px; font-weight: 800; color: #1b0b2e; border: 0; border-radius: 16px; background: linear-gradient(90deg, #ffd166, #ff8fa3); box-shadow: 0 8px 24px rgba(255,77,109,0.35); }
+button.big:disabled { opacity: 0.5; }
+button.ghost { width: 100%; max-width: 420px; margin-top: 10px; padding: 14px; font-size: 16px; color: #fff; background: transparent; border: 1px solid #6c4fb0; border-radius: 14px; }
+button.small { width: auto; padding: 10px 16px; font-size: 15px; margin: 0; }
+.note { font-size: 13px; color: #a596c9; margin-top: 12px; text-align: center; max-width: 420px; line-height: 1.5; }
+.tip { font-size: 14px; color: #d9cdf5; text-align: center; line-height: 1.6; margin: 10px 0 0; }
+
+.camwrap { position: relative; width: 100%; max-width: 480px; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; background: #000; }
+#camVideo, #camOverlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.status { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: rgba(0,0,0,0.6); padding: 8px 14px; border-radius: 999px; font-size: 15px; white-space: nowrap; }
+.status.ok { background: rgba(6,214,160,0.85); color: #032; font-weight: 700; }
+.countdown { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 140px; font-weight: 900; color: #ffd166; text-shadow: 0 6px 30px rgba(0,0,0,0.6); pointer-events: none; }
+.recbar { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 10px; border-radius: 6px; background: rgba(255,255,255,0.2); display: none; }
+.recbar i { display: block; height: 100%; width: 0; border-radius: 6px; background: #ff4d6d; }
+.recbar.on { display: block; }
+.camctl { display: flex; gap: 10px; width: 100%; max-width: 480px; align-items: center; }
+.camctl button.big { margin-top: 12px; }
+.camctl .ghost { margin-top: 12px; flex: none; }
+
+#proc { justify-content: center; }
+.spinner { width: 64px; height: 64px; border-radius: 50%; border: 6px solid rgba(255,255,255,0.15); border-top-color: #ff4d6d; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#procText { font-size: 22px; font-weight: 800; margin: 18px 0 10px; }
+#procSteps { list-style: none; padding: 0; margin: 0; color: #d9cdf5; font-size: 15px; line-height: 2; text-align: left; }
+#procSteps li::before { content: '✓ '; color: #06d6a0; }
+
+#result { padding-top: max(10px, env(safe-area-inset-top)); }
+.stagewrap { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; }
+#outCanvas { height: 100%; max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 14px; background: #000; }
+.resctl { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; padding-top: 8px; }
+.resctl button.big { margin-top: 10px; padding: 14px; }
+.row { display: flex; gap: 8px; margin-top: 10px; }
+#beforeVideo { position: fixed; left: -10px; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
